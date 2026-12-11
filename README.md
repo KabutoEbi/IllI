@@ -156,14 +156,15 @@ IllI:      i I l 1 ! | [ ]
 
 ### 8.1 環境を準備する
 
-この手順では、Pythonがすでにインストールされているものとします。外部ライブラリやパッケージの追加インストールは必要ありません。
+この手順ではCコンパイラと `make` を使用します。外部ライブラリは必要ありません。
 
-実行に最低限必要なのは、リファレンス処理系の `illi.py` です。テストも行う場合は `test_illi.py` を同じディレクトリへ置きます。
+処理系はC11で実装されています。
 
 ```text
 IllI/
-├── illi.py
-├── test_illi.py
+├── illi.c
+├── Makefile
+├── test_illi.sh
 └── README.md
 ```
 
@@ -173,17 +174,17 @@ IllI/
 $ cd path/to/IllI
 ```
 
-リファレンス処理系にはPython 3.9以降が必要です。使用できるバージョンを確認します。
+ビルドします。
 
 ```console
-$ python3 --version
-Python 3.9.0
+$ make
+cc -std=c11 -Wall -Wextra -Wpedantic -O2 -o illi illi.c
 ```
 
 続けてヘルプが表示されることを確認します。
 
 ```console
-$ python3 illi.py --help
+$ ./illi --help
 ```
 
 使い方が表示されれば環境構築は完了です。以降の操作は、このプロジェクトディレクトリ内で行います。
@@ -208,7 +209,7 @@ $ printf '|!' > echo.illi
 第1引数にソースファイルのパスを指定します。
 
 ```console
-$ python3 illi.py echo.illi
+$ ./illi echo.illi
 ```
 
 この例は入力を待つ対話式プログラムではありません。入力を指定しなければ、`|` は入力終了として0を読み取ります。
@@ -218,7 +219,7 @@ $ python3 illi.py echo.illi
 `--input` オプションでプログラムの入力を指定します。
 
 ```console
-$ python3 illi.py echo.illi --input A
+$ ./illi echo.illi --input A
 A
 ```
 
@@ -228,7 +229,7 @@ A
 
 ```console
 $ printf '|[!|]' > copy.illi
-$ python3 illi.py copy.illi --input Hello
+$ ./illi copy.illi --input Hello
 Hello
 ```
 
@@ -238,7 +239,7 @@ Hello
 
 ```console
 $ printf 'iii!' > three.illi
-$ python3 illi.py three.illi | od -An -tu1
+$ ./illi three.illi | od -An -tu1
    3
 ```
 
@@ -248,7 +249,7 @@ $ python3 illi.py three.illi | od -An -tu1
 
 ```console
 $ printf 'i i' > invalid.illi
-$ python3 illi.py invalid.illi
+$ ./illi invalid.illi
 illi: 2: forbidden character ' '
 ```
 
@@ -259,22 +260,25 @@ illi: 2: forbidden character ' '
 処理系自体が正しく動作するか確認するには、プロジェクトのディレクトリでテストを実行します。
 
 ```console
-$ python3 -m unittest -v
+$ make test
+sh test_illi.sh
+All tests passed.
 ```
 
-すべての項目に `ok` と表示されれば成功です。
+`All tests passed.` と表示されれば成功です。
 
 ## 9. リファレンス処理系
 
-Python 3.9以降で実行できます。
+C11対応コンパイラでビルドできます。外部ライブラリは使用しません。
 
 ```console
-$ python3 illi.py program.illi
-$ python3 illi.py echo.illi --input A
+$ make
+$ ./illi program.illi
+$ ./illi echo.illi --input A
 ```
 
 基本的なコマンド:
 
 ```console
-$ python3 -m unittest -v
+$ make test
 ```
