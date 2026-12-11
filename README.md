@@ -162,7 +162,11 @@ IllI:      i I l 1 ! | [ ]
 
 ```text
 IllI/
+├── examples/
+│   ├── at.illi
+│   └── echo.illi
 ├── illi.c
+├── LICENSE
 ├── Makefile
 ├── test_illi.sh
 └── README.md
@@ -189,6 +193,26 @@ $ ./illi --help
 
 使い方が表示されれば環境構築は完了です。以降の操作は、このプロジェクトディレクトリ内で行います。
 
+システムへインストールすると、任意のディレクトリから `illi` を実行できます。
+
+```console
+$ sudo make install
+$ illi --help
+```
+
+標準のインストール先は `/usr/local/bin/illi` です。別の場所へインストールする場合は `PREFIX` を指定します。
+
+```console
+$ make install PREFIX="$HOME/.local"
+```
+
+アンインストールには、インストール時と同じ `PREFIX` を指定します。
+
+```console
+$ sudo make uninstall
+$ make uninstall PREFIX="$HOME/.local"
+```
+
 ### 8.2 プログラムを作成する
 
 拡張子 `.illi` のファイルを作り、8種類の命令だけでプログラムを書きます。
@@ -202,6 +226,15 @@ IllIでは改行も禁止文字です。一般的なテキストエディタが�
 
 ```console
 $ printf '|!' > echo.illi
+```
+
+同じ内容のサンプルは `examples/echo.illi` にあります。`examples/at.illi` はASCII文字の `@` を出力します。
+
+```console
+$ ./illi examples/echo.illi --input A
+A
+$ ./illi examples/at.illi
+@
 ```
 
 ### 8.3 プログラムを実行する
@@ -281,4 +314,10 @@ $ ./illi echo.illi --input A
 
 ```console
 $ make test
+$ sudo make install
+$ sudo make uninstall
 ```
+
+## 10. ライセンス
+
+IllIは [MIT License](LICENSE) のもとで公開されています。
