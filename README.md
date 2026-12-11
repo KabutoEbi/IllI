@@ -135,6 +135,14 @@ iiiiiiii[liiiiiiii1I]l!
 3. セル0が0になったらセル1へ移動する。
 4. 値64を出力する。
 
+### `Hello, World!` を出力する
+
+```text
+iiiiiiiiii[liiiiiiiliiiiiiiiiiliiili1111I]lii!li!iiiiiii!!iii!liiiiiiiiiiiiii!IIIIIIIIIIII!11iiiiiiiiiiiiiii!l!iii!IIIIII!IIIIIIII!li!l!
+```
+
+実行すると末尾に改行を付けて `Hello, World!` と出力します。
+
 ### 入力を終端まで出力する
 
 ```text

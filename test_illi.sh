@@ -35,6 +35,7 @@ expect_bytes 'I!' 'ff'
 expect_bytes 'iii[li1I]l!' '03'
 expect_bytes '|!' '41' 'A'
 expect_bytes '1i!' '01'
+expect_bytes 'iiiiiiiiii[liiiiiiiliiiiiiiiiiliiili1111I]lii!li!iiiiiii!!iii!liiiiiiiiiiiiii!IIIIIIIIIIII!11iiiiiiiiiiiiiii!l!iii!IIIIII!IIIIIIII!li!l!' '48656c6c6f2c20576f726c64210a'
 expect_error 'i i' "2: forbidden character ' '"
 expect_error '[' "1: unmatched '['"
 expect_error ']' "1: unmatched ']'"
