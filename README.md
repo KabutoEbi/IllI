@@ -60,6 +60,9 @@ iiiiiiiiii[liiiiiiiliiiiiiiiiiliiili1111I]lii!li!iiiiiii!!iii!liiiiiiiiiiiiii!II
 
 ### Language rules
 
+See the [full language specification](docs/language-spec.md) for the execution
+model, validation rules, and examples.
+
 - Source files may contain only `iIl1!|[]`; whitespace and comments are invalid.
 - `.illi` is the recommended file extension.
 - Cells are unsigned 8-bit values and wrap between 0 and 255.
@@ -112,6 +115,8 @@ $ make test
 `make install PREFIX="$HOME/.local"` のように `PREFIX` を指定してください。
 
 ### 言語の規則
+
+実行モデル、検証規則、例を含む詳細は[言語仕様](docs/language-spec.md)を参照してください。
 
 - ソースに書けるのは `iIl1!|[]` だけです。空白、改行、コメントは使えません。
 - 拡張子には `.illi` を推奨します。
