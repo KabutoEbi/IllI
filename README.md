@@ -1,5 +1,7 @@
 # IllI 言語仕様
 
+[![CI](https://github.com/KabutoEbi/IllI/actions/workflows/ci.yml/badge.svg)](https://github.com/KabutoEbi/IllI/actions/workflows/ci.yml)
+
 IllI（イリー）は、次の8文字だけでプログラムを書く極小言語です。
 
 ```text
