@@ -1,333 +1,135 @@
-# IllI 言語仕様
+# IllI
 
 [![CI](https://github.com/KabutoEbi/IllI/actions/workflows/ci.yml/badge.svg)](https://github.com/KabutoEbi/IllI/actions/workflows/ci.yml)
 
-IllI（イリー）は、次の8文字だけでプログラムを書く極小言語です。
+IllI is a tiny esoteric programming language written with only eight characters:
 
 ```text
-i I l ! | [ ] 1
+i I l 1 ! | [ ]
 ```
 
-見た目がよく似た `i`、`I`、`l`、`1` を意図的に採用しています。
-実行モデルは Brainfuck に近い、テープとデータポインタを持つ機械です。
+The deliberately similar-looking `i`, `I`, `l`, and `1` are part of the language.
+Its execution model is similar to Brainfuck.
 
-## 1. ソースコード
+[English](#english) | [日本語](#日本語)
 
-IllI のソースコードはバイト列です。使用できるバイトは次の8種類に限ります。
+## English
 
-```text
-iIl!|[]1
-```
+### Instructions
 
-- 大文字と小文字は区別します。
-- 空白、タブ、改行、コメントは使用できません。
-- 空のソースコードは、何もせず正常終了するプログラムです。
-- ファイル名の拡張子には `.illi` を推奨しますが、実行には影響しません。
-- 指定外のバイトを1つでも含むソースコードは不正です。
-
-形式的には、ソースコードの字句構造を次のように表せます。
-
-```ebnf
-program = { "i" | "I" | "l" | "1" | "!" | "|" | "[" | "]" } ;
-```
-
-さらに、すべての `[` と `]` は正しく対応していなければなりません。括弧は入れ子にできます。
-
-## 2. 仮想機械
-
-IllI プログラムは、次の状態を持つ仮想機械上で実行されます。
-
-- **テープ**: 整数で番号付けされたセルの並び。左右どちらにも無制限に伸びます。
-- **セル**: 0から255までの符号なし8ビット整数。すべての初期値は0です。
-- **データポインタ**: 現在選択しているセルの番号。初期値は0です。
-- **命令ポインタ**: 次に実行するソースコード上の命令位置。初期位置は先頭です。
-- **入力**: 0個以上のバイトからなる入力ストリーム。
-- **出力**: 実行中に生成されるバイトストリーム。初期状態は空です。
-
-セル番号には負の整数も使用できます。したがって、初期位置から `1` を実行しても範囲外エラーにはなりません。
-
-## 3. 命令
-
-「現在値」は、データポインタが指すセルの値を意味します。
-
-| 命令 | 動作 | Brainfuck相当 |
+| IllI | Operation | Brainfuck |
 |---|---|---|
-| `i` | 現在値を1増やす。255の次は0になる | `+` |
-| `I` | 現在値を1減らす。0の次は255になる | `-` |
-| `l` | データポインタを1増やし、右のセルへ移動する | `>` |
-| `1` | データポインタを1減らし、左のセルへ移動する | `<` |
-| `!` | 現在値を1バイトとして出力へ追加する | `.` |
-| `\|` | 入力から1バイト読み、現在のセルへ格納する | `,` |
-| `[` | 現在値が0なら、対応する `]` の直後へ移動する | `[` |
-| `]` | 現在値が0でなければ、対応する `[` の直後へ移動する | `]` |
+| `i` | Increment the current cell | `+` |
+| `I` | Decrement the current cell | `-` |
+| `l` | Move the pointer right | `>` |
+| `1` | Move the pointer left | `<` |
+| `!` | Output the current cell as one byte | `.` |
+| `\|` | Read one byte into the current cell | `,` |
+| `[` | Jump past the matching `]` if the current cell is zero | `[` |
+| `]` | Jump after the matching `[` if the current cell is nonzero | `]` |
 
-命令の実行後は、ジャンプが発生した場合を除き、命令ポインタを次の命令へ進めます。
+### Build and run
 
-### 3.1 算術
+A C11 compiler and `make` are required. No external libraries are used.
 
-`i` と `I` の計算は256を法として行います。
-
-```text
-255 + 1 = 0
-0 - 1 = 255
+```console
+$ make
+$ ./illi examples/at.illi
+@
+$ ./illi examples/echo.illi --input A
+A
+$ make test
 ```
 
-オーバーフローやアンダーフローは実行時エラーになりません。
+To install the interpreter:
 
-### 3.2 入出力
-
-入出力の単位は文字ではなく、0から255までの**1バイト**です。
-
-- `!` は現在値をそのまま出力します。
-- `|` は次の入力バイトを現在のセルへ上書きします。
-- 入力をすべて読み終えた後に `|` を実行すると、現在のセルへ0を格納します。
-
-文字コードは言語仕様では定めません。ASCIIやUTF-8などの解釈は、プログラムと利用者に委ねられます。CLIの `--input` に渡した文字列はUTF-8へ変換されます。
-
-### 3.3 ループ
-
-`[` と `]` は対応する一組でループを作ります。`[` に到達した時点で現在値が0ならループを抜け、0でなければ本体を実行します。`]` に到達した時点で現在値が0でなければ、再びループ本体の先頭へ戻ります。
-
-たとえば `iii[I]` はセル0を3にした後、0になるまで `I` を繰り返します。終了時のセル0は0です。`[i]` のように終了条件へ到達しないコードは無限ループになることがあります。
-
-## 4. 実行手順
-
-処理系は実行前にソースコードを検査します。
-
-1. 指定された8文字以外がないか検査する。
-2. `[` と `]` の対応関係を、入れ子を考慮して決定する。
-3. テープ、各ポインタ、入出力を初期化する。
-4. 先頭から命令を1つずつ実行する。
-5. 命令ポインタがソースコード末尾を越えたら正常終了する。
-
-実行時間やテープ使用量に、言語仕様上の上限はありません。プログラムが必ず終了する保証もありません。実際の処理系では、実行環境のメモリなどによる制限を受けます。
-
-## 5. エラー
-
-次のソースコードは実行前エラーです。
-
-- 8種類以外のバイトを含む。
-- 対応する `]` がない `[` を含む。
-- 対応する `[` がない `]` を含む。
-
-エラー位置は、ソースコード先頭を1とするバイト位置で報告されます。構文が正しいプログラムには、ゼロ除算やテープ範囲外などの言語上の実行時エラーはありません。
-
-## 6. プログラム例
-
-### 入力を1バイトそのまま返す
-
-```text
-|!
+```console
+$ sudo make install
 ```
 
-### `@` を出力する
+Use `PREFIX` to choose another installation location, for example
+`make install PREFIX="$HOME/.local"`.
 
-最初のセルに8を作り、それを8回加算して64を作ります。ASCIIでは64が `@` です。
+### Example
 
-```text
-iiiiiiii[liiiiiiii1I]l!
-```
-
-処理の流れは次のとおりです。
-
-1. セル0を8にする。
-2. ループごとにセル1へ8を足し、セル0から1を引く。
-3. セル0が0になったらセル1へ移動する。
-4. 値64を出力する。
-
-### `Hello, World!` を出力する
+The following program prints `Hello, World!` followed by a newline:
 
 ```text
 iiiiiiiiii[liiiiiiiliiiiiiiiiiliiili1111I]lii!li!iiiiiii!!iii!liiiiiiiiiiiiii!IIIIIIIIIIII!11iiiiiiiiiiiiiii!l!iii!IIIIII!IIIIIIII!li!l!
 ```
 
-実行すると末尾に改行を付けて `Hello, World!` と出力します。
+### Language rules
 
-### 入力を終端まで出力する
+- Source files may contain only `iIl1!|[]`; whitespace and comments are invalid.
+- `.illi` is the recommended file extension.
+- Cells are unsigned 8-bit values and wrap between 0 and 255.
+- The zero-initialized tape grows in both directions.
+- Reading after the end of input stores zero.
+- Every `[` must have a matching `]`.
+- Input and output are raw bytes; `--input` supplies the command-line argument's bytes.
 
-```text
-|[!|]
-```
-
-入力中の値0を終端として扱います。入力がなくなると `|` が0を格納するため、ループが終了します。途中に値0を含むバイナリ入力では、そこで終了します。
-
-## 7. Brainfuckとの変換
-
-IllI は各命令を1対1で Brainfuck に変換できます。
-
-```text
-Brainfuck: + - > < . , [ ]
-IllI:      i I l 1 ! | [ ]
-```
-
-ただし、Brainfuckにはセル幅、テープ範囲、入力終了時の挙動が処理系ごとに異なる場合があります。IllIでは、それらを「8ビットセル」「双方向無限テープ」「入力終了時は0」と明確に定めています。
-
-## 8. IllIを使用する流れ
-
-### 8.1 環境を準備する
-
-この手順ではCコンパイラと `make` を使用します。外部ライブラリは必要ありません。
-
-処理系はC11で実装されています。
-
-```text
-IllI/
-├── examples/
-│   ├── at.illi
-│   └── echo.illi
-├── illi.c
-├── LICENSE
-├── Makefile
-├── test_illi.sh
-└── README.md
-```
-
-ターミナルを開き、ファイルを置いたプロジェクトディレクトリへ移動します。
-
-```console
-$ cd path/to/IllI
-```
-
-ビルドします。
-
-```console
-$ make
-cc -std=c11 -Wall -Wextra -Wpedantic -O2 -o illi illi.c
-```
-
-続けてヘルプが表示されることを確認します。
-
-```console
-$ ./illi --help
-```
-
-使い方が表示されれば環境構築は完了です。以降の操作は、このプロジェクトディレクトリ内で行います。
-
-システムへインストールすると、任意のディレクトリから `illi` を実行できます。
-
-```console
-$ sudo make install
-$ illi --help
-```
-
-標準のインストール先は `/usr/local/bin/illi` です。別の場所へインストールする場合は `PREFIX` を指定します。
-
-```console
-$ make install PREFIX="$HOME/.local"
-```
-
-アンインストールには、インストール時と同じ `PREFIX` を指定します。
-
-```console
-$ sudo make uninstall
-$ make uninstall PREFIX="$HOME/.local"
-```
-
-### 8.2 プログラムを作成する
-
-拡張子 `.illi` のファイルを作り、8種類の命令だけでプログラムを書きます。
-たとえば、入力された1バイトをそのまま出力する `echo.illi` の内容は次のとおりです。
-
-```text
-|!
-```
-
-IllIでは改行も禁止文字です。一般的なテキストエディタが末尾へ改行を自動追加する場合は、その設定を無効にしてください。ターミナルから作る場合は、末尾改行を付けない `printf` を使用できます。
+Text editors often add a trailing newline, which is invalid in IllI source files.
+You can create a program without one using `printf`:
 
 ```console
 $ printf '|!' > echo.illi
-```
-
-同じ内容のサンプルは `examples/echo.illi` にあります。`examples/at.illi` はASCII文字の `@` を出力します。
-
-```console
-$ ./illi examples/echo.illi --input A
-A
-$ ./illi examples/at.illi
-@
-```
-
-### 8.3 プログラムを実行する
-
-第1引数にソースファイルのパスを指定します。
-
-```console
-$ ./illi echo.illi
-```
-
-この例は入力を待つ対話式プログラムではありません。入力を指定しなければ、`|` は入力終了として0を読み取ります。
-
-### 8.4 入力を渡す
-
-`--input` オプションでプログラムの入力を指定します。
-
-```console
 $ ./illi echo.illi --input A
 A
 ```
 
-入力文字列はUTF-8のバイト列へ変換されます。`|` 1個につき1バイトだけ読み取るため、上のプログラムが出力するのは先頭の1バイトです。
+## 日本語
 
-複数バイトを終端まで複写する場合は、次のプログラムを使えます。
+IllI（イリー）は、`i I l 1 ! | [ ]` の8文字だけでプログラムを書く極小言語です。
+よく似た `i`、`I`、`l`、`1` を意図的に採用しており、実行モデルは Brainfuck に似ています。
 
-```console
-$ printf '|[!|]' > copy.illi
-$ ./illi copy.illi --input Hello
-Hello
-```
+### 命令
 
-### 8.5 結果を確認する
+| IllI | 動作 | Brainfuck |
+|---|---|---|
+| `i` | 現在のセルを1増やす | `+` |
+| `I` | 現在のセルを1減らす | `-` |
+| `l` | ポインタを右へ移動する | `>` |
+| `1` | ポインタを左へ移動する | `<` |
+| `!` | 現在のセルを1バイト出力する | `.` |
+| `\|` | 1バイト読み、現在のセルへ格納する | `,` |
+| `[` | 現在値が0なら、対応する `]` の直後へ移動する | `[` |
+| `]` | 現在値が0以外なら、対応する `[` の直後へ戻る | `]` |
 
-`!` が出力するのは文字ではなく生のバイトです。表示可能なASCII値なら文字として見えますが、値0や255などは端末上で見えない場合があります。バイト値を確認したいときは、`od` などへ渡します。
+### ビルドと実行
 
-```console
-$ printf 'iii!' > three.illi
-$ ./illi three.illi | od -An -tu1
-   3
-```
-
-### 8.6 エラーを修正する
-
-不正な文字や対応しない括弧がある場合、処理系はエラー位置を表示し、終了ステータス1で終了します。
-
-```console
-$ printf 'i i' > invalid.illi
-$ ./illi invalid.illi
-illi: 2: forbidden character ' '
-```
-
-位置はソースコード先頭を1としたバイト数です。空白や見えない末尾改行も1文字として数えられます。
-
-### 8.7 開発時にテストする
-
-処理系自体が正しく動作するか確認するには、プロジェクトのディレクトリでテストを実行します。
-
-```console
-$ make test
-sh test_illi.sh
-All tests passed.
-```
-
-`All tests passed.` と表示されれば成功です。
-
-## 9. リファレンス処理系
-
-C11対応コンパイラでビルドできます。外部ライブラリは使用しません。
+C11対応コンパイラと `make` が必要です。外部ライブラリは使用しません。
 
 ```console
 $ make
-$ ./illi program.illi
-$ ./illi echo.illi --input A
+$ ./illi examples/at.illi
+@
+$ ./illi examples/echo.illi --input A
+A
+$ make test
 ```
 
-基本的なコマンド:
+インストールする場合は `sudo make install` を実行します。インストール先を変更する場合は、
+`make install PREFIX="$HOME/.local"` のように `PREFIX` を指定してください。
+
+### 言語の規則
+
+- ソースに書けるのは `iIl1!|[]` だけです。空白、改行、コメントは使えません。
+- 拡張子には `.illi` を推奨します。
+- セルは符号なし8ビット値で、0と255の間を循環します。
+- すべて0で初期化されたテープは左右へ伸びます。
+- 入力終了後に読み込むと0を格納します。
+- すべての `[` と `]` は対応している必要があります。
+- 入出力は生のバイトです。`--input` でコマンドライン引数のバイト列を渡せます。
+
+テキストエディタが追加する末尾改行も不正な文字です。`printf` を使うと、末尾改行なしで
+プログラムを作成できます。
 
 ```console
-$ make test
-$ sudo make install
-$ sudo make uninstall
+$ printf '|!' > echo.illi
+$ ./illi echo.illi --input A
+A
 ```
 
-## 10. ライセンス
+## License / ライセンス
 
-IllIは [MIT License](LICENSE) のもとで公開されています。
+[MIT License](LICENSE)
