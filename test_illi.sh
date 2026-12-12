@@ -40,14 +40,31 @@ expect_error 'i i' "2: forbidden character ' '"
 expect_error '[' "1: unmatched '['"
 expect_error ']' "1: unmatched ']'"
 
-actual=$(./illi examples/echo.illi --input A | od -An -tx1 | tr -d ' \n')
-if [ "$actual" != '41' ]; then
-    echo "FAIL: examples/echo.illi: expected 41, got $actual" >&2
+actual=$(./illi examples/hello.illi | od -An -tx1 | tr -d ' \n')
+if [ "$actual" != '48656c6c6f2c20576f726c64210a' ]; then
+    echo "FAIL: examples/hello.illi: unexpected output" >&2
     exit 1
 fi
-actual=$(./illi examples/at.illi | od -An -tx1 | tr -d ' \n')
-if [ "$actual" != '40' ]; then
-    echo "FAIL: examples/at.illi: expected 40, got $actual" >&2
+
+expected_fizzbuzz="$test_dir/fizzbuzz.expected"
+actual_fizzbuzz="$test_dir/fizzbuzz.actual"
+: > "$expected_fizzbuzz"
+n=1
+while [ "$n" -le 100 ]; do
+    if [ $((n % 15)) -eq 0 ]; then
+        printf 'FizzBuzz\n' >> "$expected_fizzbuzz"
+    elif [ $((n % 3)) -eq 0 ]; then
+        printf 'Fizz\n' >> "$expected_fizzbuzz"
+    elif [ $((n % 5)) -eq 0 ]; then
+        printf 'Buzz\n' >> "$expected_fizzbuzz"
+    else
+        printf '%s\n' "$n" >> "$expected_fizzbuzz"
+    fi
+    n=$((n + 1))
+done
+./illi examples/fizzbuzz.illi > "$actual_fizzbuzz"
+if ! cmp -s "$expected_fizzbuzz" "$actual_fizzbuzz"; then
+    echo "FAIL: examples/fizzbuzz.illi: unexpected output" >&2
     exit 1
 fi
 

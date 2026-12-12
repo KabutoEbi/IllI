@@ -34,10 +34,13 @@ A C11 compiler and `make` are required. No external libraries are used.
 
 ```console
 $ make
-$ ./illi examples/at.illi
-@
-$ ./illi examples/echo.illi --input A
-A
+$ ./illi examples/hello.illi
+Hello, World!
+$ ./illi examples/fizzbuzz.illi
+1
+2
+Fizz
+...
 $ make test
 ```
 
@@ -104,10 +107,13 @@ C11対応コンパイラと `make` が必要です。外部ライブラリは使
 
 ```console
 $ make
-$ ./illi examples/at.illi
-@
-$ ./illi examples/echo.illi --input A
-A
+$ ./illi examples/hello.illi
+Hello, World!
+$ ./illi examples/fizzbuzz.illi
+1
+2
+Fizz
+...
 $ make test
 ```
 
