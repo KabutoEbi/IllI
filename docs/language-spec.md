@@ -1,6 +1,6 @@
 # IllI Language Specification / IllI言語仕様
 
-Version 1.0
+Version 1.1
 
 [English](#english) | [日本語](#日本語)
 
@@ -8,13 +8,14 @@ Version 1.0
 
 ### 1. Source format
 
-An IllI program is a byte sequence containing only these eight instructions:
+An IllI program may contain only these eight source characters:
 
 ```text
 i I l 1 ! | [ ]
 ```
 
-The spaces above are for readability and are not part of the language. Formally:
+The spaces above are for readability and are not part of the language. In the
+default mode, each byte is one instruction:
 
 ```ebnf
 program = { "i" | "I" | "l" | "1" | "!" | "|" | "[" | "]" } ;
@@ -24,7 +25,9 @@ program = { "i" | "I" | "l" | "1" | "!" | "|" | "[" | "]" } ;
 - Whitespace, line breaks, and comments are not permitted.
 - An empty source file is a valid program that does nothing.
 - `.illi` is the recommended file extension, but it has no effect on execution.
-- Each `[` must have one matching `]`; pairs may be nested.
+- Loop brackets must be paired and may be nested.
+- The reference interpreter enables the extensions in section 8 with
+  `--extended`. Mode selection does not consume any source bytes.
 
 ### 2. Execution model
 
@@ -84,7 +87,7 @@ bytes represent ASCII, UTF-8, binary data, or something else.
 
 Before execution, an implementation must reject a program containing:
 
-- Any byte other than the eight instructions.
+- Any byte other than the eight source characters.
 - An opening `[` without a matching closing bracket.
 - A closing `]` without a matching opening bracket.
 
@@ -111,17 +114,40 @@ Copy input until a zero byte or end of input:
 |[!|]
 ```
 
+### 8. Extended mode
+
+The interpreter reads instructions left to right. When it reaches `!!` at an
+instruction boundary, it reads a base-4 literal up to the next `!!`.
+When it reaches `[]`, it reads one exchange instruction. All other instructions
+use the rules above.
+
+- A literal must contain at least one digit, from most to least significant.
+  The digits `i`, `I`, `l`, and `1` represent 0, 1, 2, and 3. The
+  instruction stores the value modulo 256 in the current cell. For example,
+  `!!IiiI!!!` loads 65 and outputs `A`.
+- `[]` exchanges the current cell with a separate unsigned 8-bit value
+  initialized to 0 at the start of each run. It leaves the data pointer in
+  place. For example, `|[]|[]![]!` outputs `AB` when given the input `AB`.
+- Brackets consumed by an exchange instruction do not participate in loop
+  matching. In `[[]]`, the inner pair exchanges values and the outer pair
+  forms a loop.
+- Empty and unterminated literals and bytes other than digits inside a
+  literal are rejected before execution. Errors use one-based source byte
+  offsets. In this mode a pair of consecutive `!` bytes at an instruction
+  boundary always starts a literal.
+
 ## 日本語
 
 ### 1. ソース形式
 
-IllIプログラムは、次の8命令だけで構成されるバイト列です。
+IllIプログラムは、次の8文字だけで構成されるバイト列です。
 
 ```text
 i I l 1 ! | [ ]
 ```
 
-上の空白は読みやすさのためのもので、言語には含まれません。形式的には次のように表せます。
+上の空白は読みやすさのためのもので、言語には含まれません。通常モードでは、
+各バイトが1命令になります。
 
 ```ebnf
 program = { "i" | "I" | "l" | "1" | "!" | "|" | "[" | "]" } ;
@@ -131,7 +157,9 @@ program = { "i" | "I" | "l" | "1" | "!" | "|" | "[" | "]" } ;
 - 空白、改行、コメントは使用できません。
 - 空のソースファイルは、何もせず正常終了する有効なプログラムです。
 - 拡張子には `.illi` を推奨しますが、実行には影響しません。
-- すべての `[` には対応する `]` が必要です。入れ子にできます。
+- ループの括弧は対応している必要があります。入れ子にできます。
+- リファレンス処理系では `--extended` で第8節の拡張命令を有効にできます。
+  モードの指定にソース内のバイトは使いません。
 
 ### 2. 実行モデル
 
@@ -190,7 +218,7 @@ IllIは文字コードを定めません。バイトをASCII、UTF-8、バイナ
 
 実装は、実行前に次のプログラムをエラーとして拒否しなければなりません。
 
-- 8命令以外のバイトを含むプログラム。
+- 許可された8文字以外のバイトを含むプログラム。
 - 対応する `]` がない `[` を含むプログラム。
 - 対応する `[` がない `]` を含むプログラム。
 
@@ -216,3 +244,21 @@ iiiiiiii[liiiiiiii1I]l!
 ```text
 |[!|]
 ```
+
+### 8. 拡張モード
+
+命令は左から順に読み取ります。命令の先頭で `!!` が現れたら、次の
+`!!` までを4進数リテラルとして読み取ります。`[]` が現れたら、1つの交換命令として
+読み取ります。それ以外の命令には通常モードと同じ規則が適用されます。
+
+- リテラルには1桁以上必要で、上位桁から順に書きます。`i`、`I`、`l`、`1` は
+  それぞれ0、1、2、3を表します。値を256で割った余りを現在のセルに格納します。
+  たとえば `!!IiiI!!!` は65を格納し、`A` を出力します。
+- `[]` は現在のセルと、実行開始時に0で初期化される符号なし8ビットの退避セルを
+  交換します。データポインタは移動しません。たとえば `|[]|[]![]!` に
+  `AB` を入力すると `AB` を出力します。
+- 交換命令に使われる括弧は、ループの括弧の対応付けから除きます。
+  `[[]]` では内側が交換命令、外側がループです。
+- 空のリテラル、閉じていないリテラル、桁以外のバイトを含むリテラルは実行前に
+  エラーになります。位置はソース先頭を1とするバイト位置で示します。
+  命令の先頭に連続する2つの `!` がある場合は、常にリテラルの開始として扱います。

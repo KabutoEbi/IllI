@@ -12,8 +12,19 @@ typedef struct {
     size_t pointer;
 } Tape;
 
+enum {
+    OP_LITERAL = 1,
+    OP_EXCHANGE
+};
+
+typedef struct {
+    unsigned char opcode;
+    size_t operand;
+} Instruction;
+
 static void usage(FILE *stream) {
-    fprintf(stream, "usage: illi PROGRAM [--input TEXT]\n");
+    fputs("usage: illi PROGRAM [--input TEXT] [--extended]\n"
+          "       illi --version\n", stream);
 }
 
 static int is_instruction(unsigned char byte) {
@@ -94,62 +105,116 @@ static int read_file(const char *path, unsigned char **data, size_t *length) {
     return 1;
 }
 
+static int compile_literal(const unsigned char *source, size_t length,
+                           size_t *position, Instruction *instruction) {
+    static const char digits[] = "iIl1";
+    size_t start = *position;
+    size_t cursor = start + 2;
+    unsigned char value = 0;
+
+    while (cursor < length) {
+        const char *digit;
+
+        if (source[cursor] == '!' && length - cursor >= 2 &&
+            source[cursor + 1] == '!') {
+            if (cursor == start + 2) {
+                fprintf(stderr, "illi: %zu: empty base-4 literal\n", start + 1);
+                return 0;
+            }
+            instruction->opcode = OP_LITERAL;
+            instruction->operand = value;
+            *position = cursor + 1;
+            return 1;
+        }
+        digit = memchr(digits, source[cursor], sizeof(digits) - 1);
+        if (digit == NULL) {
+            if (!is_instruction(source[cursor])) {
+                print_forbidden(cursor, source[cursor]);
+            } else {
+                fprintf(stderr, "illi: %zu: invalid base-4 digit\n", cursor + 1);
+            }
+            return 0;
+        }
+        value = (unsigned char)((value * 4 + (digit - digits)) % 256);
+        ++cursor;
+    }
+
+    fprintf(stderr, "illi: %zu: unterminated base-4 literal\n", start + 1);
+    return 0;
+}
+
 static int compile_source(const unsigned char *source, size_t length,
-                          size_t **jumps_out) {
+                          int extended, Instruction **code_out,
+                          size_t *count_out) {
     size_t allocation_length = length == 0 ? 1 : length;
-    size_t *jumps;
+    Instruction *code;
     size_t *stack;
     size_t stack_size = 0;
+    size_t count = 0;
     size_t position;
 
-    if (allocation_length > SIZE_MAX / sizeof(*jumps)) {
+    if (allocation_length > SIZE_MAX / sizeof(*code)) {
         fputs("illi: source is too large\n", stderr);
         return 0;
     }
-    jumps = malloc(allocation_length * sizeof(*jumps));
+    code = malloc(allocation_length * sizeof(*code));
     stack = malloc(allocation_length * sizeof(*stack));
-    if (jumps == NULL || stack == NULL) {
+    if (code == NULL || stack == NULL) {
         fputs("illi: out of memory\n", stderr);
-        free(jumps);
-        free(stack);
-        return 0;
+        goto fail;
     }
 
-    for (position = 0; position < length; ++position) {
-        unsigned char instruction = source[position];
-        if (!is_instruction(instruction)) {
-            print_forbidden(position, instruction);
-            free(jumps);
-            free(stack);
-            return 0;
+    for (position = 0; position < length; ++position, ++count) {
+        unsigned char opcode = source[position];
+        if (!is_instruction(opcode)) {
+            print_forbidden(position, opcode);
+            goto fail;
         }
-        if (instruction == '[') {
-            stack[stack_size++] = position;
-        } else if (instruction == ']') {
+        if (extended && length - position >= 2) {
+            if (opcode == '!' && source[position + 1] == '!') {
+                if (!compile_literal(source, length, &position, &code[count])) {
+                    goto fail;
+                }
+                continue;
+            }
+            if (opcode == '[' && source[position + 1] == ']') {
+                code[count].opcode = OP_EXCHANGE;
+                ++position;
+                continue;
+            }
+        }
+
+        code[count].opcode = opcode;
+        if (opcode == '[') {
+            stack[stack_size++] = count;
+            code[count].operand = position;
+        } else if (opcode == ']') {
             size_t opening;
             if (stack_size == 0) {
                 fprintf(stderr, "illi: %zu: unmatched ']'\n", position + 1);
-                free(jumps);
-                free(stack);
-                return 0;
+                goto fail;
             }
             opening = stack[--stack_size];
-            jumps[opening] = position;
-            jumps[position] = opening;
+            code[opening].operand = count;
+            code[count].operand = opening;
         }
     }
 
     if (stack_size != 0) {
         fprintf(stderr, "illi: %zu: unmatched '['\n",
-                stack[stack_size - 1] + 1);
-        free(jumps);
-        free(stack);
-        return 0;
+                code[stack[stack_size - 1]].operand + 1);
+        goto fail;
     }
 
     free(stack);
-    *jumps_out = jumps;
+    *code_out = code;
+    *count_out = count;
     return 1;
+
+fail:
+    free(code);
+    free(stack);
+    return 0;
 }
 
 static int tape_init(Tape *tape) {
@@ -190,27 +255,37 @@ static int tape_grow(Tape *tape, int grow_left) {
     return 1;
 }
 
-static int run(const unsigned char *source, size_t length, const char *input) {
-    size_t *jumps;
+static int run(const unsigned char *source, size_t length, const char *input,
+               int extended) {
+    Instruction *code;
+    size_t count;
     Tape tape;
+    unsigned char spare = 0;
     size_t cursor = 0;
     size_t input_cursor = 0;
     size_t input_length = strlen(input);
     int ok = 1;
 
-    if (!compile_source(source, length, &jumps)) {
+    if (!compile_source(source, length, extended, &code, &count)) {
         return 0;
     }
     if (!tape_init(&tape)) {
-        free(jumps);
+        free(code);
         return 0;
     }
 
-    while (cursor < length) {
-        unsigned char instruction = source[cursor];
+    while (cursor < count) {
+        const Instruction *instruction = &code[cursor];
         unsigned char value = tape.cells[tape.pointer];
 
-        switch (instruction) {
+        switch (instruction->opcode) {
+        case OP_LITERAL:
+            tape.cells[tape.pointer] = (unsigned char)instruction->operand;
+            break;
+        case OP_EXCHANGE:
+            tape.cells[tape.pointer] = spare;
+            spare = value;
+            break;
         case 'i':
             tape.cells[tape.pointer] = (unsigned char)(value + 1);
             break;
@@ -246,12 +321,12 @@ static int run(const unsigned char *source, size_t length, const char *input) {
             break;
         case '[':
             if (value == 0) {
-                cursor = jumps[cursor];
+                cursor = instruction->operand;
             }
             break;
         case ']':
             if (value != 0) {
-                cursor = jumps[cursor];
+                cursor = instruction->operand;
             }
             break;
         }
@@ -264,7 +339,7 @@ static int run(const unsigned char *source, size_t length, const char *input) {
 
 done:
     free(tape.cells);
-    free(jumps);
+    free(code);
     return ok;
 }
 
@@ -273,6 +348,7 @@ int main(int argc, char **argv) {
     const char *input = "";
     unsigned char *source;
     size_t source_length;
+    int extended = 0;
     int index;
     int result;
 
@@ -282,7 +358,13 @@ int main(int argc, char **argv) {
             usage(stdout);
             return 0;
         }
-        if (strcmp(argv[index], "--input") == 0) {
+        if (strcmp(argv[index], "--version") == 0) {
+            puts("illi 0.2.0");
+            return 0;
+        }
+        if (strcmp(argv[index], "--extended") == 0) {
+            extended = 1;
+        } else if (strcmp(argv[index], "--input") == 0) {
             if (++index == argc) {
                 fputs("illi: --input requires a value\n", stderr);
                 usage(stderr);
@@ -305,7 +387,7 @@ int main(int argc, char **argv) {
     if (!read_file(program, &source, &source_length)) {
         return 1;
     }
-    result = run(source, source_length, input);
+    result = run(source, source_length, input, extended);
     free(source);
     return result ? 0 : 1;
 }

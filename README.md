@@ -11,6 +11,8 @@ i I l 1 ! | [ ]
 The deliberately similar-looking `i`, `I`, `l`, and `1` are part of the language.
 Its execution model is similar to Brainfuck.
 
+Interpreter version 0.2.0 implements language specification 1.1.
+
 [English](#english) | [日本語](#日本語)
 
 ## English
@@ -61,6 +63,25 @@ The following program prints `Hello, World!` followed by a newline:
 iiiiiiiiii[liiiiiiiliiiiiiiiiiliiili1111I]lii!li!iiiiiii!!iii!liiiiiiiiiiiiii!IIIIIIIIIIII!11iiiiiiiiiiiiiii!l!iii!IIIIII!IIIIIIII!li!l!
 ```
 
+### Extensions
+
+Use `--extended` to enable the two instructions below. The default mode uses
+the original eight single-byte instructions.
+
+- `!!digits!!` stores a base-4 literal in the current cell. The digits `i`,
+  `I`, `l`, and `1` stand for 0, 1, 2, and 3. Values wrap modulo 256.
+- `[]` exchanges the current cell with a separate 8-bit value that starts at 0
+  and is shared across all tape positions.
+
+```console
+$ printf '!!IiiI!!!' > letter.illi
+$ ./illi letter.illi --extended
+A
+$ printf '|[]|[]![]!' > exchange.illi
+$ ./illi exchange.illi --extended --input AB
+AB
+```
+
 ### Language rules
 
 See the [full language specification](docs/language-spec.md) for the execution
@@ -87,6 +108,8 @@ A
 
 IllI（イリー）は、`i I l 1 ! | [ ]` の8文字だけでプログラムを書く極小言語です。
 よく似た `i`、`I`、`l`、`1` を意図的に採用しており、実行モデルは Brainfuck に似ています。
+
+処理系のバージョンは 0.2.0、言語仕様は 1.1 です。
 
 ### 命令
 
@@ -119,6 +142,25 @@ $ make test
 
 インストールする場合は `sudo make install` を実行します。インストール先を変更する場合は、
 `make install PREFIX="$HOME/.local"` のように `PREFIX` を指定してください。
+
+### 拡張命令
+
+`--extended` を指定すると、次の2命令を使えます。通常モードでは従来どおり、
+1文字ずつ8種類の命令として読みます。
+
+- `!!桁列!!` は4進数を現在のセルに格納します。`i`、`I`、`l`、`1` は順に
+  0、1、2、3を表し、値は256で割った余りになります。
+- `[]` は現在のセルと退避セルの値を交換します。退避セルは初期値が0で、
+  テープ上のどの位置からも同じセルにアクセスできます。
+
+```console
+$ printf '!!IiiI!!!' > letter.illi
+$ ./illi letter.illi --extended
+A
+$ printf '|[]|[]![]!' > exchange.illi
+$ ./illi exchange.illi --extended --input AB
+AB
+```
 
 ### 言語の規則
 
