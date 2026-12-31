@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/KabutoEbi/IllI/actions/workflows/ci.yml/badge.svg)](https://github.com/KabutoEbi/IllI/actions/workflows/ci.yml)
 
-IllI is a tiny esoteric programming language written with only eight characters:
+IllI is a tiny esoteric programming language with eight instruction characters:
 
 ```text
 i I l 1 ! | [ ]
@@ -11,7 +11,7 @@ i I l 1 ! | [ ]
 The deliberately similar-looking `i`, `I`, `l`, and `1` are part of the language.
 Its execution model is similar to Brainfuck.
 
-Interpreter version 0.2.0 implements language specification 1.1.
+Interpreter version 0.3.0 implements language specification 1.2.
 
 [English](#english) | [日本語](#日本語)
 
@@ -60,7 +60,11 @@ Use `PREFIX` to choose another installation location, for example
 The following program prints `Hello, World!` followed by a newline:
 
 ```text
-iiiiiiiiii[liiiiiiiliiiiiiiiiiliiili1111I]lii!li!iiiiiii!!iii!liiiiiiiiiiiiii!IIIIIIIIIIII!11iiiiiiiiiiiiiii!l!iii!IIIIII!IIIIIIII!li!l!
+iiiiiiiiii
+[liiiiiiiliiiiiiiiiiliiili1111I]
+lii!li!iiiiiii!!iii!
+liiiiiiiiiiiiii!IIIIIIIIIIII!
+11iiiiiiiiiiiiiii!l!iii!IIIIII!IIIIIIII!li!l!
 ```
 
 ### Extensions
@@ -87,7 +91,8 @@ AB
 See the [full language specification](docs/language-spec.md) for the execution
 model, validation rules, and examples.
 
-- Source files may contain only `iIl1!|[]`; whitespace and comments are invalid.
+- You can insert line breaks (LF, CRLF, or CR) anywhere, including at the end of the file.
+  Both modes ignore them. Spaces, tabs, and comments are invalid.
 - `.illi` is the recommended file extension.
 - Cells are unsigned 8-bit values and wrap between 0 and 255.
 - The zero-initialized tape grows in both directions.
@@ -95,21 +100,20 @@ model, validation rules, and examples.
 - Every `[` must have a matching `]`.
 - Input and output are raw bytes; `--input` supplies the command-line argument's bytes.
 
-Text editors often add a trailing newline, which is invalid in IllI source files.
-You can create a program without one using `printf`:
+This two-line program echoes one input byte:
 
 ```console
-$ printf '|!' > echo.illi
+$ printf '|\n!\n' > echo.illi
 $ ./illi echo.illi --input A
 A
 ```
 
 ## 日本語
 
-IllI（イリー）は、`i I l 1 ! | [ ]` の8文字だけでプログラムを書く極小言語です。
+IllI（イリー）は、`i I l 1 ! | [ ]` の8文字を命令に使う極小言語です。
 よく似た `i`、`I`、`l`、`1` を意図的に採用しており、実行モデルは Brainfuck に似ています。
 
-処理系のバージョンは 0.2.0、言語仕様は 1.1 です。
+処理系のバージョンは 0.3.0、言語仕様は 1.2 です。
 
 ### 命令
 
@@ -166,7 +170,8 @@ AB
 
 実行モデル、検証規則、例を含む詳細は[言語仕様](docs/language-spec.md)を参照してください。
 
-- ソースに書けるのは `iIl1!|[]` だけです。空白、改行、コメントは使えません。
+- ソースの好きな位置に改行（LF、CRLF、CR）を入れられます。どちらのモードでも
+  空行や末尾の改行を含めて無視します。スペース、タブ、コメントは使えません。
 - 拡張子には `.illi` を推奨します。
 - セルは符号なし8ビット値で、0と255の間を循環します。
 - すべて0で初期化されたテープは左右へ伸びます。
@@ -174,11 +179,10 @@ AB
 - すべての `[` と `]` は対応している必要があります。
 - 入出力は生のバイトです。`--input` でコマンドライン引数のバイト列を渡せます。
 
-テキストエディタが追加する末尾改行も不正な文字です。`printf` を使うと、末尾改行なしで
-プログラムを作成できます。
+次の例では、入力を1バイト読み取って出力するプログラムを2行に分けて書いています。
 
 ```console
-$ printf '|!' > echo.illi
+$ printf '|\n!\n' > echo.illi
 $ ./illi echo.illi --input A
 A
 ```

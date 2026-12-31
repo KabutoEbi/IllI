@@ -43,12 +43,19 @@ expect_bytes '|!' '41' 'A'
 expect_bytes '1i!' '01'
 expect_bytes 'i!!' '0101'
 expect_bytes '[]!' '00'
+expect_bytes "$(printf '\r\n\n\r')" ''
+expect_bytes "$(printf '\nii\r\n[li1\rI]\n\nl!\n!')" '0202'
 expect_bytes 'iiiiiiiiii[liiiiiiiliiiiiiiiiiliiili1111I]lii!li!iiiiiii!!iii!liiiiiiiiiiiiii!IIIIIIIIIIII!11iiiiiiiiiiiiiii!l!iii!IIIIII!IIIIIIII!li!l!' '48656c6c6f2c20576f726c64210a'
 expect_error 'i i' "2: forbidden character ' '"
+expect_error "$(printf 'i\r\n\t')" "4: forbidden character '\t'"
+expect_error "$(printf '\ni\n[')" "4: unmatched '['"
+expect_error "$(printf 'i\r\n]')" "4: unmatched ']'"
 expect_error '[' "1: unmatched '['"
 expect_error ']' "1: unmatched ']'"
 
 expect_bytes '!!IiiI!!!' '41' '' --extended
+expect_bytes "$(printf '!\n!I\r\niiI!\r!!')" '41' '' --extended
+expect_bytes "$(printf 'i[\n]!')" '00' '' --extended
 expect_bytes '!!1111!!!' 'ff' '' --extended
 expect_bytes '!!Iiiii!!!' '00' '' --extended
 expect_bytes '!!i!!!!1!!!' '03' '' --extended
@@ -58,13 +65,15 @@ expect_bytes 'i[[]]!' '00' '' --extended
 expect_bytes '[!!IiiI!![]]i!' '01' '' --extended
 expect_bytes '!!l!![li1I]l!' '02' '' --extended
 expect_error '!!!!' '1: empty base-4 literal' --extended
+expect_error "$(printf '\n!!\r\n!!')" '2: empty base-4 literal' --extended
+expect_error "$(printf '!!I\r\n[!!')" '6: invalid base-4 digit' --extended
 expect_error 'i!!I' '2: unterminated base-4 literal' --extended
 expect_error '!!I[!!' '4: invalid base-4 digit' --extended
 expect_error '!!I !!' "4: forbidden character ' '" --extended
 expect_error '!!I!![' "6: unmatched '['" --extended
 expect_error '[]]' "3: unmatched ']'" --extended
 
-if [ "$(./illi --version)" != 'illi 0.2.0' ]; then
+if [ "$(./illi --version)" != 'illi 0.3.0' ]; then
     echo 'FAIL: unexpected interpreter version' >&2
     exit 1
 fi

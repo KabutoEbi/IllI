@@ -1,6 +1,6 @@
 # IllI Language Specification / IllI言語仕様
 
-Version 1.1
+Version 1.2
 
 [English](#english) | [日本語](#日本語)
 
@@ -8,21 +8,22 @@ Version 1.1
 
 ### 1. Source format
 
-An IllI program may contain only these eight source characters:
+IllI uses eight instruction characters:
 
 ```text
 i I l 1 ! | [ ]
 ```
 
-The spaces above are for readability and are not part of the language. In the
-default mode, each byte is one instruction:
+Both modes ignore line breaks (LF, CRLF, or CR) before recognizing instructions.
+They may appear anywhere, even between the characters of `!!` or `[]` or between digits in
+extended mode. After removing line breaks, the default mode uses this grammar:
 
 ```ebnf
 program = { "i" | "I" | "l" | "1" | "!" | "|" | "[" | "]" } ;
 ```
 
 - Instructions are case-sensitive.
-- Whitespace, line breaks, and comments are not permitted.
+- Comments and all other whitespace, including spaces and tabs, are forbidden.
 - An empty source file is a valid program that does nothing.
 - `.illi` is the recommended file extension, but it has no effect on execution.
 - Loop brackets must be paired and may be nested.
@@ -87,11 +88,12 @@ bytes represent ASCII, UTF-8, binary data, or something else.
 
 Before execution, an implementation must reject a program containing:
 
-- Any byte other than the eight source characters.
+- Any byte other than the eight instruction characters, LF, or CR.
 - An opening `[` without a matching closing bracket.
 - A closing `]` without a matching opening bracket.
 
-The reference interpreter reports source positions as one-based byte offsets.
+The reference interpreter reports source positions as one-based byte offsets
+in the original file, counting both bytes of CRLF.
 A valid program may still run forever; termination is not guaranteed.
 
 ### 7. Examples
@@ -105,7 +107,9 @@ Echo one input byte:
 Output `@` (ASCII byte 64):
 
 ```text
-iiiiiiii[liiiiiiii1I]l!
+iiiiiiii
+[liiiiiiii1I]
+l!
 ```
 
 Copy input until a zero byte or end of input:
@@ -133,28 +137,29 @@ use the rules above.
   forms a loop.
 - Empty and unterminated literals and bytes other than digits inside a
   literal are rejected before execution. Errors use one-based source byte
-  offsets. In this mode a pair of consecutive `!` bytes at an instruction
+  offsets. In this mode a pair of consecutive `!` characters at an instruction
   boundary always starts a literal.
 
 ## 日本語
 
 ### 1. ソース形式
 
-IllIプログラムは、次の8文字だけで構成されるバイト列です。
+IllIでは、次の8文字を命令に使います。
 
 ```text
 i I l 1 ! | [ ]
 ```
 
-上の空白は読みやすさのためのもので、言語には含まれません。通常モードでは、
-各バイトが1命令になります。
+通常モードと拡張モードのどちらでも、命令を読み取る前に改行（LF、CRLF、CR）を
+無視します。改行はどこにでも入れられます。拡張モードの `!!` や `[]` の2文字の間や、
+4進数の桁の間も同様です。改行を除いた通常モードの文法は次のとおりです。
 
 ```ebnf
 program = { "i" | "I" | "l" | "1" | "!" | "|" | "[" | "]" } ;
 ```
 
 - 大文字と小文字を区別します。
-- 空白、改行、コメントは使用できません。
+- スペースやタブなど、改行以外の空白文字とコメントは使用できません。
 - 空のソースファイルは、何もせず正常終了する有効なプログラムです。
 - 拡張子には `.illi` を推奨しますが、実行には影響しません。
 - ループの括弧は対応している必要があります。入れ子にできます。
@@ -218,11 +223,12 @@ IllIは文字コードを定めません。バイトをASCII、UTF-8、バイナ
 
 実装は、実行前に次のプログラムをエラーとして拒否しなければなりません。
 
-- 許可された8文字以外のバイトを含むプログラム。
+- 命令に使う8文字とLF、CR以外のバイトを含むプログラム。
 - 対応する `]` がない `[` を含むプログラム。
 - 対応する `[` がない `]` を含むプログラム。
 
-リファレンス処理系は、ソース先頭を1とするバイト位置でエラー箇所を報告します。
+リファレンス処理系は、元のファイルの先頭を1とするバイト位置でエラー箇所を報告します。
+改行も位置に含め、CRLFは2バイトと数えます。
 有効なプログラムでも無限に実行される場合があり、停止は保証されません。
 
 ### 7. 例
@@ -236,7 +242,9 @@ IllIは文字コードを定めません。バイトをASCII、UTF-8、バイナ
 `@`（ASCII値64）を出力するプログラム:
 
 ```text
-iiiiiiii[liiiiiiii1I]l!
+iiiiiiii
+[liiiiiiii1I]
+l!
 ```
 
 値0または入力終端まで入力を複写するプログラム:

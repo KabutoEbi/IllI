@@ -35,12 +35,6 @@ static int is_instruction(unsigned char byte) {
 static void print_forbidden(size_t position, unsigned char byte) {
     fprintf(stderr, "illi: %zu: forbidden character ", position + 1);
     switch (byte) {
-    case '\n':
-        fputs("'\\n'\n", stderr);
-        break;
-    case '\r':
-        fputs("'\\r'\n", stderr);
-        break;
     case '\t':
         fputs("'\\t'\n", stderr);
         break;
@@ -105,25 +99,36 @@ static int read_file(const char *path, unsigned char **data, size_t *length) {
     return 1;
 }
 
+/* Keep byte offsets in the original file even across split instructions. */
+static size_t skip_newlines(const unsigned char *source, size_t length,
+                            size_t position) {
+    while (position < length && (source[position] == '\n' || source[position] == '\r')) {
+        ++position;
+    }
+    return position;
+}
+
 static int compile_literal(const unsigned char *source, size_t length,
-                           size_t *position, Instruction *instruction) {
+                           size_t *position, size_t second_bang,
+                           Instruction *instruction) {
     static const char digits[] = "iIl1";
     size_t start = *position;
-    size_t cursor = start + 2;
+    size_t first_digit = skip_newlines(source, length, second_bang + 1);
+    size_t cursor = first_digit;
     unsigned char value = 0;
 
     while (cursor < length) {
         const char *digit;
 
-        if (source[cursor] == '!' && length - cursor >= 2 &&
-            source[cursor + 1] == '!') {
-            if (cursor == start + 2) {
+        size_t next = skip_newlines(source, length, cursor + 1);
+        if (source[cursor] == '!' && next < length && source[next] == '!') {
+            if (cursor == first_digit) {
                 fprintf(stderr, "illi: %zu: empty base-4 literal\n", start + 1);
                 return 0;
             }
             instruction->opcode = OP_LITERAL;
             instruction->operand = value;
-            *position = cursor + 1;
+            *position = next;
             return 1;
         }
         digit = memchr(digits, source[cursor], sizeof(digits) - 1);
@@ -136,7 +141,7 @@ static int compile_literal(const unsigned char *source, size_t length,
             return 0;
         }
         value = (unsigned char)((value * 4 + (digit - digits)) % 256);
-        ++cursor;
+        cursor = next;
     }
 
     fprintf(stderr, "illi: %zu: unterminated base-4 literal\n", start + 1);
@@ -164,22 +169,24 @@ static int compile_source(const unsigned char *source, size_t length,
         goto fail;
     }
 
-    for (position = 0; position < length; ++position, ++count) {
+    for (position = skip_newlines(source, length, 0); position < length;
+         position = skip_newlines(source, length, position + 1), ++count) {
         unsigned char opcode = source[position];
         if (!is_instruction(opcode)) {
             print_forbidden(position, opcode);
             goto fail;
         }
-        if (extended && length - position >= 2) {
-            if (opcode == '!' && source[position + 1] == '!') {
-                if (!compile_literal(source, length, &position, &code[count])) {
+        if (extended && (opcode == '!' || opcode == '[')) {
+            size_t next = skip_newlines(source, length, position + 1);
+            if (opcode == '!' && next < length && source[next] == '!') {
+                if (!compile_literal(source, length, &position, next, &code[count])) {
                     goto fail;
                 }
                 continue;
             }
-            if (opcode == '[' && source[position + 1] == ']') {
+            if (opcode == '[' && next < length && source[next] == ']') {
                 code[count].opcode = OP_EXCHANGE;
-                ++position;
+                position = next;
                 continue;
             }
         }
@@ -359,7 +366,7 @@ int main(int argc, char **argv) {
             return 0;
         }
         if (strcmp(argv[index], "--version") == 0) {
-            puts("illi 0.2.0");
+            puts("illi 0.3.0");
             return 0;
         }
         if (strcmp(argv[index], "--extended") == 0) {
